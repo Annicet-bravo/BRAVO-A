@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== USERS =====
+    match /users/{userId} {
+      // Lecture : l'utilisateur lui-même ou un admin
+      allow read: if request.auth != null &&
+        (request.auth.uid == userId || request.auth.token.role == "admin");
+      // Écriture : l'utilisateur lui-même uniquement
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null &&
+        (request.auth.uid == userId || request.auth.token.role == "admin");
+      allow delete: if request.auth.token.role == "admin";
+    }
+
+    // ===== COURSES =====
+    match /courses/{courseId} {
+      // Lecture publique
+      allow read: if true;
+      // Écriture admin uniquement
+      allow write: if request.auth != null && request.auth.token.role == "admin";
+    }
+
+    // ===== PRODUCTS =====
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == "admin";
+    }
+
+    // ===== ORDERS =====
+    match /orders/{orderId} {
+      // L'utilisateur peut créer et lire ses propres commandes
+      allow create: if request.auth != null;
+      allow read: if request.auth != null &&
+        (resource.data.userId == request.auth.uid || request.auth.token.role == "admin");
+      // Seul l'admin peut modifier le statut
+      allow update: if request.auth.token.role == "admin";
+      allow delete: if request.auth.token.role == "admin";
+    }
+
+    // ===== MESSAGES =====
+    match /messages/{messageId} {
+      allow read: if request.auth != null &&
+        request.auth.uid in resource.data.participants;
+      allow create: if request.auth != null &&
+        request.auth.uid == request.resource.data.senderId;
+      allow update, delete: if false; // Immuable
+    }
+
+    // ===== TRANSACTIONS =====
+    match /transactions/{txId} {
+      allow read: if request.auth != null &&
+        (resource.data.uid == request.auth.uid || request.auth.token.role == "admin");
+      allow write: if false; // Gérées uniquement par les Firebase Functions
+    }
+
+    // ===== ENROLLMENTS =====
+    match /enrollments/{enrollId} {
+      allow read: if request.auth != null &&
+        (resource.data.userId == request.auth.uid || request.auth.token.role == "admin");
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow delete: if request.auth.token.role == "admin";
+    }
+  }
+}
